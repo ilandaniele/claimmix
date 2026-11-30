@@ -21,6 +21,7 @@
 
 import "server-only";
 import { sql } from "drizzle-orm";
+import { redactString } from "@/lib/audit/redact";
 import { nombreDelError } from "@/lib/observability/error-code";
 import { logger } from "@/lib/observability/logger";
 import { nombreAprobado } from "@/server/alta/app-propia";
@@ -32,6 +33,7 @@ import type { EventoDeCuenta } from "@/server/whatsapp/cloud-api";
 import type { RevisionDeToken } from "@/server/whatsapp/app-del-cliente";
 import { revisarToken } from "@/server/whatsapp/embedded-signup";
 import { sinLaWaba } from "@/server/whatsapp/errores-de-graph";
+import { wabaDeLaPlataforma } from "@/server/whatsapp/numeros";
 
 const REVOCACIONES: ReadonlySet<string> = new Set(["PARTNER_APP_UNINSTALLED", "PARTNER_REMOVED", "ACCOUNT_DELETED"]);
 const RESTRICCIONES: ReadonlySet<string> = new Set(["DISABLED_UPDATE", "ACCOUNT_RESTRICTION", "ACCOUNT_VIOLATION"]);
@@ -110,6 +112,17 @@ async function cuentaRestringida(waba: WabaDelCliente, evento: string | null): P
 }
 
 /**
+ * Lo que Meta dijo del nombre del número, para el registro: la decisión y el motivo. El nombre pedido es
+ * texto libre del cliente (si es persona física, puede ser su nombre) y `redactString` no tacha CUIT, mails ni
+ * teléfonos: sólo se anota el de la WABA de la plataforma, que es la marca propia. Vacío si el evento no es del nombre.
+ */
+function detalleDelNombre(e: EventoDeCuenta, conNombre = false): Record<string, string | null> {
+  if (e.campo !== "phone_number_name_update") return {};
+  const base = { nombreEstado: e.nombreEstado, motivo: e.motivo };
+  return conNombre ? { ...base, nombrePedido: e.nombrePedido === null ? null : redactString(e.nombrePedido) } : base;
+}
+
+/**
  * Atiende los eventos de cuenta de un pedido del webhook. No tira nunca: cada evento
  * va en su propio try, y un fallo de la consulta de arranque se anota y se deja ahí.
  * Con `contexto` (la ruta de la app de un cliente) no se lee nada: los eventos de otra WABA se descartan.
@@ -132,18 +145,20 @@ export async function atenderEventosDeCuenta(eventos: EventoDeCuenta[], contexto
         const waba = wabas.get(e.wabaId);
         if (!waba) {
           // También entran los de la WABA de la plataforma, que comparte la app: no son de nadie de acá.
-          logger.info({ wabaId: e.wabaId, campo: e.campo, evento: e.evento }, "whatsapp.cuenta_desconocida");
+          logger.info({ wabaId: e.wabaId, campo: e.campo, evento: e.evento, ...detalleDelNombre(e, e.wabaId === wabaDeLaPlataforma()) }, "whatsapp.cuenta_desconocida");
           continue;
         }
         const esRevocacion = e.evento !== null && REVOCACIONES.has(e.evento);
         if (!esRevocacion && e.hora !== null && waba.actualizadoEn !== null && e.hora * 1000 < waba.actualizadoEn) {
-          logger.info({ tenantId: waba.tenantId, campo: e.campo, evento: e.evento }, "whatsapp.cuenta_evento_viejo");
+          logger.info({ tenantId: waba.tenantId, campo: e.campo, evento: e.evento, ...detalleDelNombre(e) }, "whatsapp.cuenta_evento_viejo");
           continue;
         }
         if (revocadas.has(waba.wabaId)) continue;
 
         if (e.campo === "phone_number_name_update") {
           if (!e.nombreEstado) continue;
+          // Antes de escribir en la base: si eso falla, el motivo del rechazo queda anotado igual.
+          if (e.nombreEstado === "DECLINED") logger.warn({ tenantId: waba.tenantId, wabaId: waba.wabaId, ...detalleDelNombre(e) }, "whatsapp.nombre_rechazado");
           await nombreDelNumero(waba.wabaId, e.nombreEstado);
           if (e.nombreEstado === "DECLINED") {
             await wabaEnFalla(waba.tenantId, "nombre_rechazado");

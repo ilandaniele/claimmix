@@ -637,6 +637,10 @@ export interface EventoDeCuenta {
   evento: string | null;
   phoneNumberId: string | null;
   nombreEstado: string | null;
+  /** Sólo en `phone_number_name_update`: el `rejection_reason` de Meta (NAME_FORMAT_UNACCEPTABLE…); null si no vino o dijo NONE. */
+  motivo: string | null;
+  /** Sólo en `phone_number_name_update`: el `requested_verified_name`, recortado. Es texto libre del cliente: se anota, no se muestra. */
+  nombrePedido: string | null;
   hora: number | null;
 }
 
@@ -654,6 +658,20 @@ const ID_NUMERICO = /^\d{5,30}$/;
 /** Un texto corto de Meta, tal cual: sirve para comparar y anotar, no para mostrar. */
 function textoCorto(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 && v.length <= 64 ? v : null;
+}
+
+/** Los nombres que se piden son cortos, pero uno largo vale más recortado que perdido: lo que importa es ver qué se pidió. */
+const LARGO_DEL_NOMBRE_PEDIDO = 100;
+
+function nombrePedidoDe(v: unknown): string | null {
+  const t = typeof v === "string" ? v.trim().slice(0, LARGO_DEL_NOMBRE_PEDIDO) : "";
+  return t.length > 0 ? t : null;
+}
+
+/** Al aprobar, Meta manda `NONE` (o nada) en `rejection_reason`: no es un motivo. */
+function motivoDe(v: unknown): string | null {
+  const t = textoCorto(v);
+  return t === "NONE" ? null : t;
 }
 
 /**
@@ -680,6 +698,8 @@ export function parseEventosDeCuenta(payload: unknown): EventoDeCuenta[] {
         value?: {
           event?: unknown;
           decision?: unknown;
+          rejection_reason?: unknown;
+          requested_verified_name?: unknown;
           phone_number_id?: unknown;
           waba_info?: { waba_id?: unknown };
         };
@@ -699,12 +719,15 @@ export function parseEventosDeCuenta(payload: unknown): EventoDeCuenta[] {
       const idDelNumero = value?.phone_number_id;
       // La `decision` de la revisión de la cuenta no es la del nombre: no se traduce a `name_status`.
       const esRevision = campo === "account_review_update";
+      const esNombre = campo === "phone_number_name_update";
       out.push({
         campo: campo as EventoDeCuenta["campo"],
         wabaId: waba,
         evento: textoCorto(esRevision ? value?.decision : value?.event),
         phoneNumberId: typeof idDelNumero === "string" && ID_NUMERICO.test(idDelNumero) ? idDelNumero : null,
         nombreEstado: esRevision ? null : (NOMBRE_SEGUN_DECISION.get(textoCorto(value?.decision) ?? "") ?? null),
+        motivo: esNombre ? motivoDe(value?.rejection_reason) : null,
+        nombrePedido: esNombre ? nombrePedidoDe(value?.requested_verified_name) : null,
         hora,
       });
     }

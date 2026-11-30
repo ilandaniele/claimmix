@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 
+import { EnlaceVeltra } from "@/components/EnlaceVeltra";
+
 export const metadata: Metadata = {
   title: "Política de Privacidad — ClaimMix",
-  description: "Política de privacidad y uso de datos de ClaimMix",
+  description: "Política de privacidad y uso de datos de ClaimMix, un producto de Veltra",
 };
 
 export default function PrivacyPage() {
@@ -25,7 +27,8 @@ export default function PrivacyPage() {
             <p>
               ClaimMix es una plataforma de gestión de siniestros de seguros (FNOL — First Notice of Loss)
               que permite a aseguradoras y ajustadores recibir, clasificar y procesar reclamos de manera
-              automatizada. El responsable del tratamiento de datos es ClaimMix y puede contactarnos en{" "}
+              automatizada. ClaimMix es un producto de <EnlaceVeltra className="text-blue-600 hover:underline" />.
+              El responsable del tratamiento de datos es ClaimMix y puede contactarnos en{" "}
               <a href="mailto:ilan.daniele@gmail.com" className="text-blue-600 hover:underline">
                 ilan.daniele@gmail.com
               </a>
@@ -109,7 +112,7 @@ export default function PrivacyPage() {
           </section>
 
           {/* 5 */}
-          <section>
+          <section id="meta">
             <h2 className="text-lg font-semibold text-slate-900">5. Proveedores y transferencias</h2>
             <p>Compartimos datos únicamente con los siguientes proveedores de infraestructura:</p>
             <ul className="ml-5 mt-2 list-disc space-y-1">
@@ -202,7 +205,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="mt-16 border-t border-slate-100 pt-6 text-center text-xs text-slate-500">
-          © {new Date().getFullYear()} ClaimMix — Todos los derechos reservados
+          © {new Date().getFullYear()} ClaimMix, un producto de <EnlaceVeltra className="hover:underline" /> — Todos los derechos reservados
         </div>
       </div>
     </div>

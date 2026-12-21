@@ -28,7 +28,7 @@ export const NO_ESPERADO = "no-esperado";
 const CLAVE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const MODO = /^[a-z][a-z-]{0,20}$/;
 const COMMIT = /^[0-9a-f]{7,40}$/;
-// Hoy son 48: el tope sólo evita que un cuerpo ajeno llene el log.
+// Hoy son 49: el tope sólo evita que un cuerpo ajeno llene el log.
 const MAX_CLAVES = 200;
 
 /** @param {any} x */

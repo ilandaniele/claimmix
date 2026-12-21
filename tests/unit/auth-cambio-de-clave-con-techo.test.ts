@@ -145,6 +145,22 @@ describe("POST /api/auth/sign-in/email", () => {
     expect(mockRateLimit).toHaveBeenCalledWith("auth:in:1.2.3.4:a@b.com", RATE_LIMIT_CONFIGS.AUTH_SIGN_IN);
     expect(mockTopePorIp).toHaveBeenCalledWith("1.2.3.4");
   });
+
+  it("recorta la dirección a 254 caracteres: las más largas comparten clave y una normal no cambia", async () => {
+    mockRateLimit.mockResolvedValue(CON_CUPO());
+    mockTopePorIp.mockResolvedValue(CON_CUPO());
+    const { POST } = await cargarRuta();
+    const larga = (cola: string) => `${"a".repeat(300)}${cola}@b.com`;
+
+    await POST(pedido("sign-in/email", { email: larga("x"), password: "fake-pass" }));
+    await POST(pedido("sign-in/email", { email: larga("y"), password: "fake-pass" }));
+    await POST(pedido("sign-in/email", { email: "A@B.com", password: "fake-pass" }));
+
+    const claves = mockRateLimit.mock.calls.map(([clave]) => clave);
+    expect(claves[0]).toBe(claves[1]);
+    expect(claves[0]).toBe(`auth:in:1.2.3.4:${"a".repeat(254)}`);
+    expect(claves[2]).toBe("auth:in:1.2.3.4:a@b.com");
+  });
 });
 
 describe("POST /api/auth/request-password-reset", () => {

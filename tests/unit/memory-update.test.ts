@@ -167,6 +167,35 @@ describe("updateMemoryFromConfirmation", () => {
     );
   });
 
+  // Guarda de regresión: el nombre del campo sigue sin validarse, sólo se fija que nunca toque un prototipo.
+  it.each(["__proto__", "constructor", "prototype"])(
+    "un campo llamado %s es una clave más y no toca ningún prototipo",
+    async (campo) => {
+      makeSelectChain([{ id: "m1", value: { a: "1", b: "2" }, use_count: 1 }]);
+      const { valuesMock } = makeInsertChain();
+
+      await updateMemoryFromConfirmation("tenant-1", campo, "x", "sender@example.com", "case-1", "user-1");
+
+      const { value } = valuesMock.mock.calls[0][0] as { value: Record<string, unknown> };
+      expect(Object.keys(value)).toEqual(["a", "b", campo]);
+      expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
+      expect(Object.getOwnPropertyDescriptor(value, campo)?.value).toBe("x");
+      expect(({} as Record<string, unknown>).a).toBeUndefined();
+      expect(({} as Record<string, unknown>)[campo]).not.toBe("x");
+    }
+  );
+
+  it("un campo que ya estaba conserva su lugar y toma el valor nuevo", async () => {
+    makeSelectChain([{ id: "m1", value: { a: "1", b: "2" }, use_count: 1 }]);
+    const { valuesMock } = makeInsertChain();
+
+    await updateMemoryFromConfirmation("tenant-1", "b", "nuevo", "sender@example.com", "case-1", "user-1");
+
+    const { value } = valuesMock.mock.calls[0][0] as { value: Record<string, unknown> };
+    expect(Object.keys(value)).toEqual(["a", "b"]);
+    expect(value.b).toBe("nuevo");
+  });
+
   it("AC21: calls writeAuditLog with FIELD_CONFIRMED event", async () => {
     const { writeAuditLog } = await import("@/lib/audit/log");
 

@@ -23,6 +23,7 @@ describe("normalizarIpParaCupo", () => {
     expect(normalizarIpParaCupo("2001:0DB8:0000:0000:0000:0000:0000:0001")).toBe(comprimida);
     expect(normalizarIpParaCupo("[2001:db8::1]")).toBe(comprimida);
     expect(normalizarIpParaCupo("2001:db8::1%eth0")).toBe(comprimida);
+    expect(normalizarIpParaCupo("2001:db8::1%a\nb")).toBe(comprimida);
   });
 
   it("la IPv4 mapeada es la IPv4, escrita como se escriba", () => {
@@ -52,6 +53,15 @@ describe("normalizarIpParaCupo", () => {
   it("aplicarla dos veces no la cambia", () => {
     const una = normalizarIpParaCupo("2001:db8:abcd:12::99");
     expect(normalizarIpParaCupo(una)).toBe(una);
+  });
+
+  // `/%.*$/` reintentaba desde cada `%`; con un salto de línea el `$` no calza y era cuadrática.
+  it("una parte larguísima llena de % no cuelga la clave", () => {
+    const mala = "%".repeat(100_000) + "\nx";
+    const t = performance.now();
+    expect(normalizarIpParaCupo(mala)).toBe(mala);
+    expect(claveDeCupo("auth:in", "203.0.113.7", mala)).toBe(`auth:in:203.0.113.7:${mala}`);
+    expect(performance.now() - t).toBeLessThan(500);
   });
 });
 

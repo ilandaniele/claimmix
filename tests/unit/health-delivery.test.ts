@@ -176,6 +176,26 @@ describe("POST /api/health/delivery", () => {
   });
 });
 
+describe("POST /api/health/delivery: destinatario de correo", () => {
+  beforeEach(() => {
+    process.env.CRON_SECRET = SECRETO;
+  });
+
+  it("un 'to' larguísimo con forma de casi-correo se rechaza enseguida", async () => {
+    const t = performance.now();
+    const res = await POST(pedir({ channel: "email", to: `a@${".".repeat(100_000)}@` }));
+    expect(res.status).toBe(400);
+    expect(mockProbarEntrega).not.toHaveBeenCalled();
+    expect(performance.now() - t).toBeLessThan(1_000);
+  });
+
+  it.each(["a@.b", "a@b.", "a@b", "a b@c.d"])("%j sigue siendo inválido", async (to) => {
+    const res = await POST(pedir({ channel: "email", to }));
+    expect(res.status).toBe(400);
+    expect(mockProbarEntrega).not.toHaveBeenCalled();
+  });
+});
+
 describe("enmascararDestinatario", () => {
   it("de un correo deja la inicial y el dominio", () => {
     // Alcanza para decir «sí, fuiste vos» sin guardar la dirección.

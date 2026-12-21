@@ -57,8 +57,9 @@ const SI_SUELTO = /^(?:s[ií]|sip|yes|yeah|yep|s[ií] hubo|hubo)$/i;
 // La firma sin «Saludos» arriba, de abajo hacia arriba: teléfono, mail, «Enviado
 // desde…» y el nombre. Un nombre son dos a cuatro palabras con mayúscula que no
 // arrancan como una frase ni nombran heridos: «Sólo Mi Hijo» no es una firma.
+// En el correo, la parte local no lleva `@`: así el primer `@` es el único separador y no es cuadrática.
 const CONTACTO =
-  /^(?:(?:tel(?:[eé]fono)?|cel(?:ular)?|m[oó]vil|whats?app|wsp)\.?:?\s*)?[+\d][\d\s().-]{5,}$|^\S+@\S+\.\S+$|^(?:enviado desde|sent from)\b/i;
+  /^(?:(?:tel(?:[eé]fono)?|cel(?:ular)?|m[oó]vil|whats?app|wsp)\.?:?\s*)?[+\d][\d\s().-]{5,}$|^[^\s@]+@\S[^\s.]*\.\S+$|^(?:enviado desde|sent from)\b/i;
 const NOMBRE = /^\p{Lu}[\p{L}'.]*(?:\s+\p{Lu}[\p{L}'.]*){1,3}$/u;
 const NO_ES_NOMBRE =
   /(?:^|\s)(?:mis?|sus?|tus?|el|la|los|las|una?|nuestr\p{L}*|s[oó]lo|nadie|no|s[ií]|tod[oa]s|bien)(?=\s|$)/iu;

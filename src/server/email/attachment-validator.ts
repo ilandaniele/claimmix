@@ -160,7 +160,8 @@ export function validateSize(sizeBytes: number): { allowed: boolean; reason?: st
  */
 export function sanitizeFilename(name: string): string {
   // 1. Strip path components.
-  const basename = name.replace(/.*[/\\]/, "");
+  // Sin regex: `/.*[/\\]/` sin ancla era cuadrática con un nombre largo sin barras.
+  const basename = name.slice(Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\")) + 1);
 
   // 2. Replace disallowed characters.
   const sanitized = basename.replace(/[^A-Za-z0-9._-]/g, "_");

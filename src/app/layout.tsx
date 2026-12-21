@@ -15,7 +15,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ClaimMix — FNOL",
-  description: "Gestión inteligente de siniestros de seguros",
+  description: "Gestión inteligente de siniestros de seguros. ClaimMix, un producto de Veltra",
 };
 
 export default async function RootLayout({

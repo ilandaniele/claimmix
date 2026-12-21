@@ -202,6 +202,8 @@ describe("parseEventosDeCuenta", () => {
         evento: "PARTNER_APP_UNINSTALLED",
         phoneNumberId: null,
         nombreEstado: null,
+        motivo: null,
+        nombrePedido: null,
         hora: 1_760_000_000,
       },
     ]);
@@ -219,6 +221,7 @@ describe("parseEventosDeCuenta", () => {
       decision: "REJECTED",
       phone_number_id: "100000000000777",
       requested_verified_name: "Seguros Fake",
+      rejection_reason: "NAME_FORMAT_UNACCEPTABLE",
     });
 
     expect(parseEventosDeCuenta(payload)).toEqual([
@@ -228,9 +231,45 @@ describe("parseEventosDeCuenta", () => {
         evento: null,
         phoneNumberId: "100000000000777",
         nombreEstado: "DECLINED",
+        motivo: "NAME_FORMAT_UNACCEPTABLE",
+        nombrePedido: "Seguros Fake",
         hora: 5,
       },
     ]);
+  });
+
+  describe("motivo y nombre pedido del nombre del número", () => {
+    const de = (value: Record<string, unknown>, field = "phone_number_name_update") =>
+      parseEventosDeCuenta(cambioDeCuenta({ id: "200000000000001", time: 1 }, field, value))[0];
+
+    it("lee el motivo del rechazo tal cual lo manda Meta", () => {
+      for (const motivo of ["NAME_EMPLOYEE_ISSUE", "NAME_INDIVIDUAL_ISSUE", "NAME_ENDCLIENT_NOTRELATED", "NAME_NOT_CONSISTENT", "UNKNOWN"]) {
+        expect(de({ decision: "REJECTED", rejection_reason: motivo })?.motivo).toBe(motivo);
+      }
+    });
+
+    it("al aprobar, NONE o sin motivo no es un motivo", () => {
+      expect(de({ decision: "APPROVED", rejection_reason: "NONE" })?.motivo).toBeNull();
+      expect(de({ decision: "APPROVED" })?.motivo).toBeNull();
+      expect(de({ decision: "REJECTED", rejection_reason: 7 })?.motivo).toBeNull();
+    });
+
+    it("un motivo de más de 64 caracteres se descarta, como todo texto corto de Meta", () => {
+      expect(de({ decision: "REJECTED", rejection_reason: "N".repeat(65) })?.motivo).toBeNull();
+    });
+
+    it("el nombre pedido se recorta en vez de descartarse, y sin nombre queda null", () => {
+      expect(de({ requested_verified_name: "  Marca by Empresa  " })?.nombrePedido).toBe("Marca by Empresa");
+      expect(de({ requested_verified_name: "N".repeat(300) })?.nombrePedido).toBe("N".repeat(100));
+      for (const raro of ["", "   ", 7, null, {}]) expect(de({ requested_verified_name: raro })?.nombrePedido).toBeNull();
+      expect(de({})?.nombrePedido).toBeNull();
+    });
+
+    it("sólo el evento del nombre los trae: en los demás campos quedan en null", () => {
+      const suelto = { rejection_reason: "UNKNOWN", requested_verified_name: "Seguros Fake", event: "X", decision: "REJECTED" };
+      expect(de(suelto, "account_update")).toMatchObject({ motivo: null, nombrePedido: null });
+      expect(de(suelto, "account_review_update")).toMatchObject({ motivo: null, nombrePedido: null });
+    });
   });
 
   it("el veredicto del webhook (`decision`) se guarda en la escala de `name_status`, que es la que lee la pantalla", () => {
@@ -284,7 +323,7 @@ describe("parseEventosDeCuenta", () => {
     const payload = cambioDeCuenta({ id: "200000000000001", time: 9 }, "account_review_update", { decision: "REJECTED" });
 
     expect(parseEventosDeCuenta(payload)).toEqual([
-      { campo: "account_review_update", wabaId: "200000000000001", evento: "REJECTED", phoneNumberId: null, nombreEstado: null, hora: 9 },
+      { campo: "account_review_update", wabaId: "200000000000001", evento: "REJECTED", phoneNumberId: null, nombreEstado: null, motivo: null, nombrePedido: null, hora: 9 },
     ]);
   });
 
@@ -300,7 +339,7 @@ describe("parseEventosDeCuenta", () => {
       const payload = cambioDeCuenta({ id: "200000000000001", time: 3 }, campo, { event: "ALGO" });
 
       expect(parseEventosDeCuenta(payload)).toEqual([
-        { campo, wabaId: "200000000000001", evento: "ALGO", phoneNumberId: null, nombreEstado: null, hora: 3 },
+        { campo, wabaId: "200000000000001", evento: "ALGO", phoneNumberId: null, nombreEstado: null, motivo: null, nombrePedido: null, hora: 3 },
       ]);
     }
   );
@@ -321,7 +360,7 @@ describe("parseEventosDeCuenta", () => {
     });
 
     expect(parseEventosDeCuenta(raros)).toEqual([
-      { campo: "phone_number_name_update", wabaId: "200000000000001", evento: null, phoneNumberId: null, nombreEstado: null, hora: null },
+      { campo: "phone_number_name_update", wabaId: "200000000000001", evento: null, phoneNumberId: null, nombreEstado: null, motivo: null, nombrePedido: null, hora: null },
     ]);
     expect(parseEventosDeCuenta(cambioDeCuenta({ id: "200000000000001", time: Number.NaN }, "account_update", {}))[0]?.hora).toBeNull();
   });

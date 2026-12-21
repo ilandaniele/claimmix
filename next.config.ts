@@ -4,11 +4,13 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Con el mínimo por defecto (50 kB), Turbopack metía los módulos chicos que
-  // comparten todas las páginas (next/link y su pila) dentro del chunk de cada
-  // ruta, una copia por ruta: ~23 kB gz de más. Con 15 kB quedan en un chunk
-  // compartido, a cambio de tres chunks más.
-  experimental: { turbopackChunking: { minChunkSize: 15000 } },
+  // Con el mínimo por defecto (20 kB minificados), Turbopack metía los módulos
+  // chicos que comparten todas las páginas (next/link y su pila) dentro del chunk
+  // de cada ruta, una copia por ruta. Desde Next 16.5 `minChunkSize` se mide en
+  // bytes ya minificados (`turbopackMinifyBeforeChunking`, prendido por defecto):
+  // 6000 equivale a los 15000 sin minificar que había antes (÷ 2,5) y deja esos
+  // módulos en un chunk compartido, a cambio de unos pocos chunks más.
+  experimental: { turbopackChunking: { minChunkSize: 6000 } },
   // Security headers (non-CSP headers that don't require per-request nonce).
   // CSP with per-request nonce is injected by proxy.ts at the middleware layer.
   async headers() {

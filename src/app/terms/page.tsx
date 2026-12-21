@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 
+import { EnlaceVeltra } from "@/components/EnlaceVeltra";
+
 export const metadata: Metadata = {
   title: "Términos del Servicio — ClaimMix",
-  description: "Condiciones de uso del servicio ClaimMix",
+  description: "Condiciones de uso del servicio ClaimMix, un producto de Veltra",
 };
 
 /**
@@ -29,10 +31,10 @@ export default function TermsPage() {
         </div>
 
         <div className="prose prose-slate max-w-none space-y-8 text-sm leading-relaxed text-slate-700">
-          <section>
+          <section id="app-propia">
             <h2 className="text-lg font-semibold text-slate-900">1. Qué es ClaimMix</h2>
             <p className="mt-2">
-              ClaimMix es un servicio de recepción y análisis de denuncias de siniestros para
+              ClaimMix, un producto de <EnlaceVeltra className="text-indigo-600 underline" />, es un servicio de recepción y análisis de denuncias de siniestros para
               compañías de seguros y productores. Recibe mensajes por correo electrónico y por
               WhatsApp, extrae los datos de la denuncia con ayuda de inteligencia artificial y
               los presenta ordenados a un analista, que es quien decide.

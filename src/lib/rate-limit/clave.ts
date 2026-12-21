@@ -77,7 +77,8 @@ const HEXTETO = /^[0-9a-f]{1,4}$/;
 
 /** Los ocho hextetos de una IPv6 en minúsculas, o null si no lo es. */
 function hextetosDeIpv6(ip: string): number[] | null {
-  let s = ip.replace(/^\[(.*)\]$/, "$1").replace(/%.*$/, "");
+  // Sin regex para la zona: `/%.*$/` reintentaba desde cada `%` y con un salto de línea adentro era cuadrática.
+  let s = ip.replace(/^\[(.*)\]$/, "$1").split("%", 1)[0];
   if (!s.includes(":")) return null;
 
   const v4 = /(?<=:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);

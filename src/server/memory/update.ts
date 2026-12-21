@@ -91,10 +91,11 @@ export async function updateMemoryFromConfirmation(
         ? (existing.value as Record<string, unknown>)
         : {};
 
-    const updatedValue: Record<string, unknown> = {
-      ...existingValue,
-      [fieldName]: confirmedValue,
-    };
+    // Por pares y no con clave calculada: el nombre del campo viene del pedido. No lo valida: sólo asegura que sea una clave propia más.
+    const updatedValue: Record<string, unknown> = Object.fromEntries([
+      ...Object.entries(existingValue),
+      [fieldName, confirmedValue],
+    ]);
 
     const useCount = (existing?.use_count ?? 0) + 1;
 

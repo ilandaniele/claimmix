@@ -68,6 +68,9 @@ const CON_TECHO: { ruta: string; ambito: AmbitoDeCupo; config: ConfigDeCupo; por
 const SIN_SALIDA = ["/verify-password", "/sign-up/email"];
 const CAMBIO_DE_CLAVE = "/change-password";
 
+/** Un correo no pasa de 254 caracteres: lo demás no es una dirección y no tiene por qué terminar en la clave del cupo. */
+const MAX_LARGO_CORREO = 254;
+
 /**
  * La dirección que viene en el cuerpo, si la hay.
  *
@@ -77,7 +80,7 @@ const CAMBIO_DE_CLAVE = "/change-password";
 async function direccionDelCuerpo(req: NextRequest): Promise<string> {
   try {
     const cuerpo = (await req.clone().json()) as { email?: unknown };
-    return typeof cuerpo.email === "string" ? cuerpo.email.trim().toLowerCase() : "";
+    return typeof cuerpo.email === "string" ? cuerpo.email.trim().toLowerCase().slice(0, MAX_LARGO_CORREO) : "";
   } catch {
     return "";
   }

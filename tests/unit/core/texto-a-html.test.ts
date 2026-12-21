@@ -67,4 +67,15 @@ describe("textoAHtml", () => {
   it("un texto vacío no produce un párrafo vacío", () => {
     expect(textoAHtml("   \n\n  ")).toBe("");
   });
+
+  it("una línea de viñeta con miles de espacios y un retorno de carro suelto no cuelga", () => {
+    const t = performance.now();
+    const html = textoAHtml("-" + " ".repeat(100_000) + "x\ry");
+    expect(html.startsWith("<p>-")).toBe(true);
+    expect(performance.now() - t).toBeLessThan(1_000);
+  });
+
+  it("los espacios después de la viñeta no entran al ítem", () => {
+    expect(textoAHtml("-    varios espacios")).toBe("<ul><li>varios espacios</li></ul>");
+  });
 });

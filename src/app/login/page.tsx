@@ -24,6 +24,7 @@ import { ShieldCheck } from "lucide-react";
 
 import { getT, type ClaveDelServidor } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n/locale";
+import { EnlaceVeltra } from "@/components/EnlaceVeltra";
 import { urlDelOtroAmbiente } from "@/server/ambiente/de-otro-ambiente";
 
 import { signInSso } from "./actions";
@@ -32,6 +33,7 @@ import { SignInForm } from "./SignInForm";
 
 export const metadata = {
   title: "Iniciar sesión — ClaimMix",
+  description: "ClaimMix, un producto de Veltra: gestión de siniestros asistida por IA. Iniciá sesión para entrar.",
 };
 
 /**
@@ -119,6 +121,10 @@ export default async function LoginPage({
           </h1>
           <p className="mt-1.5 text-sm text-slate-600">
             Asistida por IA, decidida por personas
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            ClaimMix, un producto de{" "}
+            <EnlaceVeltra className="rounded font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2" />
           </p>
         </div>
 

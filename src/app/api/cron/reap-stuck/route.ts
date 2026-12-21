@@ -241,7 +241,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // Aparte del bloque de la purga: ésta se come el margen, así que se vuelve a medir. El uno por día lo pone su cupo, adentro.
+  // Aparte del bloque de la purga: ésta se come el margen, así que se vuelve a medir. El uno por día lo pone su cupo y el apagado su bandera (`ALTA_RESUMEN_DIARIO`), los dos adentro.
   let resumenEnviado: boolean | null = null;
   if (ventanaDiaria(new Date()) && Date.now() < hasta - 60_000) {
     try {

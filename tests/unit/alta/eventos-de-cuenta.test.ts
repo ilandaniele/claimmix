@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
   info: vi.fn(),
   warn: vi.fn(),
   error: vi.fn(),
+  plataforma: vi.fn(() => "999"),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -34,6 +35,7 @@ vi.mock("@/server/alta/panel-operador", () => ({
 }));
 vi.mock("@/server/alta/app-propia", () => ({ nombreAprobado: h.nombreAprobado }));
 vi.mock("@/server/alta/aviso-operador", () => ({ avisarNumeroEnRevision: h.aviso }));
+vi.mock("@/server/whatsapp/numeros", () => ({ wabaDeLaPlataforma: h.plataforma }));
 vi.mock("@/lib/observability/logger", () => ({ logger: { info: h.info, warn: h.warn, error: h.error } }));
 
 import { atenderEventosDeCuenta } from "@/server/alta/eventos-de-cuenta";
@@ -60,6 +62,8 @@ const evento = (cambios: Partial<EventoDeCuenta> = {}): EventoDeCuenta => ({
   evento: "PARTNER_APP_UNINSTALLED",
   phoneNumberId: null,
   nombreEstado: null,
+  motivo: null,
+  nombrePedido: null,
   hora: AHORA_MS / 1000 + 60,
   ...cambios,
 });
@@ -193,6 +197,47 @@ describe("eventos que no se atienden", () => {
     expect(h.info).toHaveBeenCalledWith(expect.objectContaining({ wabaId: "999" }), "whatsapp.cuenta_desconocida");
   });
 
+  it("el nombre de la WABA de la plataforma anota también la decisión, el motivo y el nombre pedido, tachado de DNI", async () => {
+    h.leer.mockResolvedValue([]);
+
+    await atenderEventosDeCuenta([
+      evento({
+        wabaId: "999",
+        campo: "phone_number_name_update",
+        evento: null,
+        nombreEstado: "DECLINED",
+        motivo: "NAME_NOT_CONSISTENT",
+        nombrePedido: "Gestoria 20.123.456",
+      }),
+    ]);
+
+    expect(h.info).toHaveBeenCalledWith(
+      { wabaId: "999", campo: "phone_number_name_update", evento: null, nombreEstado: "DECLINED", motivo: "NAME_NOT_CONSISTENT", nombrePedido: "Gestoria [DNI]" },
+      "whatsapp.cuenta_desconocida"
+    );
+  });
+
+  it("el nombre pedido de otra WABA desconocida no se anota: sólo la decisión y el motivo", async () => {
+    h.leer.mockResolvedValue([]);
+
+    await atenderEventosDeCuenta([
+      evento({ wabaId: "888", campo: "phone_number_name_update", evento: null, nombreEstado: "DECLINED", motivo: "NAME_NOT_CONSISTENT", nombrePedido: "Juan Perez 20123456789" }),
+    ]);
+
+    expect(h.info).toHaveBeenCalledWith(
+      { wabaId: "888", campo: "phone_number_name_update", evento: null, nombreEstado: "DECLINED", motivo: "NAME_NOT_CONSISTENT" },
+      "whatsapp.cuenta_desconocida"
+    );
+  });
+
+  it("un evento que no es del nombre no suma esas claves al registro de la WABA desconocida", async () => {
+    h.leer.mockResolvedValue([]);
+
+    await atenderEventosDeCuenta([evento({ wabaId: "999" })]);
+
+    expect(h.info).toHaveBeenCalledWith({ wabaId: "999", campo: "account_update", evento: "PARTNER_APP_UNINSTALLED" }, "whatsapp.cuenta_desconocida");
+  });
+
   it("sin eventos no toca la base", async () => {
     await atenderEventosDeCuenta([]);
 
@@ -237,6 +282,41 @@ describe("nombre del número", () => {
     expect(h.nombreDelNumero).toHaveBeenCalledWith(WABA, "DECLINED");
     expect(h.wabaEnFalla).toHaveBeenCalledWith(TENANT, "nombre_rechazado");
     expect(h.aviso).toHaveBeenCalledWith("nombre_rechazado", TENANT);
+  });
+
+  it("DECLINED: anota el motivo de la WABA del cliente, sin el nombre pedido", async () => {
+    await atenderEventosDeCuenta([{ ...nombre("DECLINED"), motivo: "NAME_ENDCLIENT_NOTRELATED", nombrePedido: "Marca by Empresa" }]);
+
+    expect(h.warn).toHaveBeenCalledWith(
+      { tenantId: TENANT, wabaId: WABA, nombreEstado: "DECLINED", motivo: "NAME_ENDCLIENT_NOTRELATED" },
+      "whatsapp.nombre_rechazado"
+    );
+  });
+
+  it("DECLINED: el motivo queda anotado aunque falle la escritura del estado del nombre", async () => {
+    h.nombreDelNumero.mockRejectedValueOnce(new Error("db"));
+
+    await atenderEventosDeCuenta([{ ...nombre("DECLINED"), motivo: "NAME_NOT_CONSISTENT" }]);
+
+    expect(h.warn).toHaveBeenCalledWith(expect.objectContaining({ motivo: "NAME_NOT_CONSISTENT" }), "whatsapp.nombre_rechazado");
+  });
+
+  it("un rechazo del nombre anterior al último cambio de la fila anota igual la decisión y el motivo", async () => {
+    h.leer.mockResolvedValue([waba({ actualizadoEn: AHORA_MS })]);
+
+    await atenderEventosDeCuenta([{ ...nombre("DECLINED"), motivo: "NAME_NOT_CONSISTENT", hora: AHORA_MS / 1000 - 10, nombrePedido: "Marca" }]);
+
+    expect(h.info).toHaveBeenCalledWith(
+      expect.objectContaining({ nombreEstado: "DECLINED", motivo: "NAME_NOT_CONSISTENT" }),
+      "whatsapp.cuenta_evento_viejo"
+    );
+    expect(h.info).not.toHaveBeenCalledWith(expect.objectContaining({ nombrePedido: expect.anything() }), "whatsapp.cuenta_evento_viejo");
+  });
+
+  it("APPROVED no anota un rechazo", async () => {
+    await atenderEventosDeCuenta([nombre("APPROVED")]);
+
+    expect(h.warn).not.toHaveBeenCalledWith(expect.anything(), "whatsapp.nombre_rechazado");
   });
 
   it("un evento sin estado de nombre no escribe nada", async () => {

@@ -16,6 +16,7 @@
  * dato de nadie en el mail.
  *
  * Y el resumen diario (`resumenDeAltas`): lo que antes había que ir a mirar a /admin/altas.
+ * Apagado por omisión: sale sólo con `ALTA_RESUMEN_DIARIO=1`.
  */
 
 import "server-only";
@@ -126,8 +127,13 @@ export const DIAS_DE_AVISO_DE_PRUEBA = 3;
  * El cupo se toma antes de la consulta del panel y de la recorrida de Graph, que son lo caro: la
  * ventana del cron deja pasar varias corridas por día y sólo la primera tiene que trabajar. Si no hay
  * nada que mandar, o el correo no sale, se devuelve.
+ *
+ * Sale sólo con `ALTA_RESUMEN_DIARIO=1`. Sin poner, o con otro valor, devuelve false sin tomar el cupo ni
+ * consultar nada: con la WABA de la plataforma llena el resumen salía todos los días por un estado que
+ * no cambia, y el operador pidió pararlo sin perder la función.
  */
 export async function resumenDeAltas(ahora: Date = new Date()): Promise<boolean> {
+  if (process.env.ALTA_RESUMEN_DIARIO !== "1") return false;
   try {
     const destinatarios = destinatariosDeOperacion();
     if (destinatarios.length === 0) return false;

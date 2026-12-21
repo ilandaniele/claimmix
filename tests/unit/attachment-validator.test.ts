@@ -243,6 +243,18 @@ describe("validateAttachment", () => {
 // ── sanitizeFilename ──────────────────────────────────────────────────────────
 
 describe("sanitizeFilename", () => {
+  it("un nombre larguísimo sin barras no cuelga", () => {
+    const t = performance.now();
+    const sanitized = sanitizeFilename("a".repeat(200_000));
+    expect(sanitized).toMatch(/^[0-9a-f]{16}-a+$/);
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+
+  it("corta en la última barra, sea de la forma que sea", () => {
+    expect(sanitizeFilename("a/b\\c/d.pdf")).toMatch(/^[0-9a-f]{16}-d\.pdf$/);
+    expect(sanitizeFilename("a\\b\\c.pdf")).toMatch(/^[0-9a-f]{16}-c\.pdf$/);
+  });
+
   it("strips Unix path components", () => {
     const sanitized = sanitizeFilename("/etc/passwd");
     // Should only retain 'passwd' as the basename

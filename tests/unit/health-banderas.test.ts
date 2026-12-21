@@ -23,6 +23,7 @@ const CLAVES: readonly (keyof Banderas)[] = [
   "ALTA_WABA_PROPIA",
   "ALTA_APP_PROPIA",
   "AGENTE_APRENDIDO_EN_CONVERSACION",
+  "ALTA_RESUMEN_DIARIO",
   "AGENT_DELIBERATION",
   "AGENT_COMPOSE_REPLIES",
   "MOCK_AI",
@@ -162,6 +163,9 @@ describe("leerBanderas", () => {
     expect(leerBanderas({ MOCK_AI: "true" }).MOCK_AI).toBe(true);
     expect(leerBanderas({ MOCK_AI: "1" }).MOCK_AI).toBe(false);
 
+    expect(leerBanderas({ ALTA_RESUMEN_DIARIO: "1" }).ALTA_RESUMEN_DIARIO).toBe(true);
+    for (const v of ["true", "0", ""]) expect(leerBanderas({ ALTA_RESUMEN_DIARIO: v }).ALTA_RESUMEN_DIARIO).toBe(false);
+
     expect(leerBanderas({ AGENT_DELIBERATION: "off" }).AGENT_DELIBERATION).toBe(false);
     expect(leerBanderas({}).AGENT_DELIBERATION).toBe(true);
     expect(leerBanderas({ AGENT_DELIBERATION: "OFF" }).AGENT_DELIBERATION).toBe(true);
@@ -248,6 +252,7 @@ describe("leerBanderas contra los lectores que no se importan", () => {
     ["src/server/ai/provider.ts", 'process.env.MOCK_AI === "true" || process.env.AI_MOCK === "true"'],
     ["src/server/storage/purgar-adjuntos.ts", "leerModo(process.env.PURGA_ADJUNTOS_MODO)"],
     ["src/core/retencion.ts", "leerModo(env.RETENCION_MODO)"],
+    ["src/server/alta/aviso-operador.ts", 'process.env.ALTA_RESUMEN_DIARIO !== "1"'],
   ];
 
   it.each(LECTORES)("%s sigue leyendo como banderas.ts: %s", (archivo, texto) => {

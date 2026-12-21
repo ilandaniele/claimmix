@@ -5596,7 +5596,7 @@ Siguen a «Una nota de voz que no se escuchó no se da por anotada» (#591), de 
 
 ### Usuarios de Google en el resumen diario del operador (26/11, #596, L6)
 
-- D10 quedó en (a): por debajo de 100 usuarios, con la verificación de Google anotada como pendiente. El resumen diario de altas (`resumenDeAltas`) suma una línea con los usuarios de Google del proyecto OAuth contra `ALTA_TOPE_USUARIOS_GOOGLE`: las casillas de `gmail_accounts` del ambiente (`casillasConectadas`, un `count(*)` sin leer token ni correo) más `GOOGLE_USUARIOS_PREVIOS`. Llegar al 80 % hace salir el resumen; sale todos los días mientras siga arriba. Con el tope en 0 o sin poner no hay consulta ni línea. El login con Google no cuenta porque sólo pide `openid`, `email` y `profile`, que no son sensibles (`src/lib/auth/index.ts` no agrega ninguno); si algún día pide un permiso sensible y vive en el mismo proyecto de Google, sus usuarios hay que sumarlos.
+- D10 quedó en (a): por debajo de 100 usuarios, con la verificación de Google anotada como pendiente. El resumen diario de altas (`resumenDeAltas`) suma una línea con los usuarios de Google del proyecto OAuth contra `ALTA_TOPE_USUARIOS_GOOGLE`: las casillas de `gmail_accounts` del ambiente (`casillasConectadas`, un `count(*)` sin leer token ni correo) más `GOOGLE_USUARIOS_PREVIOS`. Llegar al 80 % hace salir el resumen; sale todos los días mientras siga arriba (con `ALTA_RESUMEN_DIARIO=1`). Con el tope en 0 o sin poner no hay consulta ni línea. El login con Google no cuenta porque sólo pide `openid`, `email` y `profile`, que no son sensibles (`src/lib/auth/index.ts` no agrega ninguno); si algún día pide un permiso sensible y vive en el mismo proyecto de Google, sus usuarios hay que sumarlos.
 - Es una cota inferior: no ve las conexiones borradas, los consentimientos que el callback rechaza, el remitente del sistema ni el otro ambiente del mismo proyecto (dev y QA comparten); eso va en `GOOGLE_USUARIOS_PREVIOS`, que paridad no compara entre ambientes (regla `libre`).
 - El dueño dio el OK al texto de `alta.resumen.google` (L4-texto) el 26/11. Falta que cargue las dos cifras en cada ambiente de Vercel; hasta entonces queda apagado.
 
@@ -5606,6 +5606,14 @@ Siguen a «Una nota de voz que no se escuchó no se da por anotada» (#591), de 
 - **Camino.** #597 llevó qa (`22ac8118`) a main (`cd13c47c`) y #599 llevó main a prd (`a5b22fb0`), los dos con el árbol `dea7d864`. Antes de abrirlos, una revisión con Fable no encontró bloqueantes.
 - **Verificación.** Post-deploy de QA sobre `22ac8118` verde (45862079073), con las 26 conversaciones. «PR y main · Chequeos del código» sobre `cd13c47c` verde (45882645915). DEV · deploy `cd13c47c` verde (45883077739): Carga del tablero en 3 min 39 s, p95 del peor caso 426 ms; el ensayo no se repitió porque QA ya había ensayado ese árbol. PRD · deploy `a5b22fb0` verde (45884369204): smoke, salud de las bases sin desfase y paridad. La paridad avisa sólo lo ya conocido: `ALTA_WABA_PROPIA` difiere (T7) y `MONTHLY_BUDGET_USD` sigue la regla D7. El smoke de prd marca, como el 23/11, `GMAIL_TENANT_ID` sin configurar.
 - **A mirar.** Con `BASE_POR_CLIENTE` prendida, `prepararBase` va a correr en prd por primera vez sobre workflow 5.5.0 y Next 16.4.6, y QA no recorre ese camino: conviene mirar la primera alta real.
+
+### El resumen diario de altas, apagado por omisión (21/12, rama `alta/resumen-diario-apagado`)
+
+- **Por qué llegaba todos los días.** La WABA de la plataforma está en 2 de 2, así que `wabaLlena` da true aunque las altas, la revisión y las pruebas den 0, y el resumen salía igual todos los días a las 04 UTC.
+- **Qué cambia.** La bandera `ALTA_RESUMEN_DIARIO`: sin poner (o con cualquier valor que no sea `1`), `resumenDeAltas` devuelve false antes de tomar el cupo y de toda consulta; con `1`, igual que antes. El cron sigue contestando `resumen_de_altas: false`.
+- **Qué no cambia.** El aviso del 80 % del tope de altas, el del número en revisión (`sin_lugar` incluido) y `aviso-de-topes`.
+- **Cómo volver a prenderlo.** Cargar `ALTA_RESUMEN_DIARIO=1` en el ambiente de Vercel y redeployar.
+- **Qué se deja de ver por mail.** La WABA llena y los usuarios de Google (L6). La WABA llena sigue visible en `/admin/altas` (`lugaresDeLaWaba`); los usuarios de Google no tienen otra pantalla: sin `ALTA_RESUMEN_DIARIO=1` no hay aviso, así que si el dueño carga `ALTA_TOPE_USUARIOS_GOOGLE` hoy no sale nada. Pendiente: mostrar esa línea en `/admin/altas`.
 
 ### 🙋 Waiting on you (not code)
 

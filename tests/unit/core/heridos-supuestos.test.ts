@@ -225,6 +225,18 @@ describe("respuestaAHeridos", () => {
     expect(respuestaAHeridos(sola, texto)).toBe("no");
   });
 
+  it("una firma con forma de correo se reconoce y una línea de puntos larguísima no cuelga", () => {
+    expect(respuestaAHeridos(sola, "No\njuan@correo.com")).toBe("no");
+    const t = performance.now();
+    respuestaAHeridos(sola, `No\na@${".".repeat(100_000)} b`);
+    expect(performance.now() - t).toBeLessThan(500);
+    // El bombeo con `@` era el cuadrático: cada `@` era un separador posible.
+    const u = performance.now();
+    respuestaAHeridos(sola, `No\n${"@".repeat(100_000)} b`);
+    respuestaAHeridos(sola, `No\na@a.${"@.".repeat(50_000)} b`);
+    expect(performance.now() - u).toBeLessThan(500);
+  });
+
   it.each([[["Sí", "gracias"]], ["Sí\nJuan Pérez"]])("sí: %j", (texto) => {
     expect(respuestaAHeridos(sola, texto)).toBe("sí");
   });

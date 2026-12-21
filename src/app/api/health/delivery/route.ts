@@ -60,7 +60,8 @@ const CuerpoSchema = z.object({
 function destinatarioValido(canal: CanalDeEntrega, to: string): boolean {
   return canal === "whatsapp"
     ? /^\+?\d{8,15}$/.test(to.replace(/[\s-]/g, ""))
-    : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to);
+    // El dominio sin «[^@\s]+\.[^@\s]+»: el punto entra en la clase y se repartía de n maneras.
+    : /^[^@\s]+@[^@\s][^@\s.]*\.[^@\s]+$/.test(to);
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {

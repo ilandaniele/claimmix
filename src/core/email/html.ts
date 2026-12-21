@@ -79,7 +79,8 @@ export function textoAHtml(texto: string): string {
     };
 
     for (const linea of lineas) {
-      const item = /^[-*•]\s+(.*)$/.exec(linea);
+      // `\S` y no `.*` solo: la línea ya viene recortada, y sin eso los espacios se repartían de n maneras.
+      const item = /^[-*•]\s+(\S.*)$/.exec(linea);
       if (item) {
         cerrarParrafo();
         items.push(item[1]);

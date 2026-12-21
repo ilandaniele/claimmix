@@ -273,6 +273,32 @@ describe("resumenDeAltas", () => {
 
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://claimmix.example.com");
+    vi.stubEnv("ALTA_RESUMEN_DIARIO", "1");
+  });
+
+  it.each([undefined, "", "0", "true", " 1", "si"])(
+    "apagado (%j): no toma el cupo ni consulta nada, aunque la WABA esté llena",
+    async (valor) => {
+      vi.stubEnv("ALTA_RESUMEN_DIARIO", valor);
+      vi.stubEnv("ALTA_TOPE_USUARIOS_GOOGLE", "100");
+      h.listar.mockResolvedValue(panel({ creadas24h: 5 }));
+      h.lugares.mockResolvedValue({ usados: 2, tope: 2, libres: 0 });
+
+      await expect(resumenDeAltas(AHORA)).resolves.toBe(false);
+
+      for (const llamado of [h.remitente, h.operadores, h.rateLimit, h.liberarCupo, h.listar, h.lugares, h.casillas, h.enviar]) {
+        expect(llamado).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("prendido con 1 y la WABA llena: manda como antes", async () => {
+    h.lugares.mockResolvedValue({ usados: 2, tope: 2, libres: 0 });
+
+    await expect(resumenDeAltas(AHORA)).resolves.toBe(true);
+
+    expect(h.rateLimit).toHaveBeenCalled();
+    expect(h.enviar).toHaveBeenCalled();
   });
 
   const textoEnviado = () => (h.enviar.mock.calls[0][0] as { texto: string }).texto;

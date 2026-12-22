@@ -269,6 +269,20 @@ describe("transcribirNotasDeVoz", () => {
     expect(enTenantVarias).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [403, "PERMISSION_DENIED"],
+    [401, "UNAUTHENTICATED"],
+  ])("un %i de la cuenta (facturación apagada) deja las notas para cuando vuelva, sin marcar nada", async (status, code) => {
+    llamar.mockRejectedValue(new GeminiExtractionError("billing", { status, code }));
+
+    const nuevos = await correr([nota(), nota({ id: "adj-2", content_hash: "h2" })]);
+
+    expect(nuevos.size).toBe(0);
+    expect(llamar).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalled();
+    expect(enTenantVarias).not.toHaveBeenCalled();
+  });
+
   it("cualquier otro error da la nota por leída sin texto: no se vuelve a pagar", async () => {
     llamar.mockRejectedValue(new GeminiExtractionError("mal pedido", { status: 400 }));
 

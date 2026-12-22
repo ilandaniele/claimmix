@@ -624,6 +624,17 @@ export function esPasajero(e: unknown): boolean {
   );
 }
 
+/**
+ * Un 401 o un 403: Google rechazó la cuenta (facturación apagada, permiso
+ * revocado), no el pedido. Vuelve a andar cuando alguien arregla la cuenta, así
+ * que no dice nada del archivo que se mandó.
+ */
+export function esDeCuenta(e: unknown): boolean {
+  if (!(e instanceof GeminiExtractionError)) return false;
+  const { status } = errMeta(e);
+  return status === 401 || status === 403;
+}
+
 /** La frase que comparten la corrección de MAX_TOKENS y la de la retoma tras un corte. */
 const SE_CONCISO =
   "Be concise: emit each field once, do not repeat yourself, and omit fields you have no value for. Return ONLY valid JSON matching the schema.";

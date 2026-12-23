@@ -532,11 +532,11 @@ describe("GET /api/health — la cuenta de Vertex, sin deep", () => {
     return { res, urls, check: body.checks.find((c: { name: string }) => c.name === "modelo") };
   }
 
-  it.each([401, 403])("un %i de Google es `down` y la ruta contesta 503", async (status) => {
+  it.each([401, 403])("un %i de Google avisa sin voltear la ruta: `degraded` y 200", async (status) => {
     const { res, check } = await modelo(async () => new Response("{}", { status }));
-    expect(check.status).toBe("down");
-    expect(check.detail).toContain(String(status));
-    expect(res.status).toBe(503);
+    expect(check.status).toBe("degraded");
+    expect(check.detail).toContain(`rechaza la cuenta (${status})`);
+    expect(res.status).toBe(200);
   });
 
   it("con la cuenta aceptada es `ok`, y sólo cuenta tokens: no genera", async () => {

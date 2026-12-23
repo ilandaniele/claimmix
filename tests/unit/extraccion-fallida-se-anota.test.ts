@@ -168,3 +168,24 @@ describe("un intento cortado por MAX_TOKENS anota lo que Google cobró", () => {
     expect((err as { cause?: { provider_error?: boolean } }).cause?.provider_error).toBe(true);
   });
 });
+
+describe("una cuenta rechazada no se reintenta", () => {
+  const error = (status: number) =>
+    vi.fn(async () => new Response(JSON.stringify({ error: { status: "X", message: "x" } }), { status }));
+  const extraer = () =>
+    extractEmailClaimGemini({ subject: "choque", body: "Tuve un choque.", memoryHints: [], knownPatterns: [] }, undefined, "caso-1");
+
+  it.each([401, 403])("un %i corta en el primer pedido y llega con su estado", async (status) => {
+    const pedidos = error(status);
+    globalThis.fetch = pedidos as unknown as typeof fetch;
+    await expect(extraer()).rejects.toMatchObject({ cause: { status } });
+    expect(pedidos).toHaveBeenCalledTimes(1);
+  });
+
+  it("un 500 sí hace el segundo intento", async () => {
+    const pedidos = error(500);
+    globalThis.fetch = pedidos as unknown as typeof fetch;
+    await expect(extraer()).rejects.toThrow();
+    expect(pedidos).toHaveBeenCalledTimes(2);
+  });
+});

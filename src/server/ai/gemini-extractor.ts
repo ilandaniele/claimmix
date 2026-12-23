@@ -447,6 +447,26 @@ export async function contarTokens(
 }
 
 /**
+ * El código HTTP con que Google contesta un `countTokens` mínimo, o null si no
+ * hubo respuesta. No genera nada ni se cobra, y con la facturación apagada o el
+ * permiso revocado da el mismo 403 que una extracción.
+ */
+export async function sondearModelo(plazoMs: number): Promise<number | null> {
+  try {
+    const { endpoint, authHeaders } = await destinoGemini("countTokens");
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "ping" }] }] }),
+      signal: AbortSignal.timeout(plazoMs),
+    });
+    return res.status;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * El razonamiento se cobra como salida (a menudo 10-50× la respuesta visible) y
  * suma demora: un default con razonamiento prendido costó ~US$0,78 por llamada.
  * 2.5 lo apaga con thinkingBudget 0. Gemini 3 no deja apagarlo, sólo bajarlo
@@ -630,8 +650,10 @@ export function esPasajero(e: unknown): boolean {
  * que no dice nada del archivo que se mandó.
  */
 export function esDeCuenta(e: unknown): boolean {
-  if (!(e instanceof GeminiExtractionError)) return false;
-  const { status } = errMeta(e);
+  return e instanceof GeminiExtractionError && esRechazoDeCuenta(errMeta(e).status);
+}
+
+export function esRechazoDeCuenta(status: number | null | undefined): boolean {
   return status === 401 || status === 403;
 }
 
@@ -816,6 +838,14 @@ export async function extractEmailClaimGemini(
         tenant_id: logTenantId,
         timeout_ms: DEFAULT_GEMINI_TIMEOUT_MS,
       }, "ai.email_extraction.timeout_sin_reintento");
+  } else if (!result && esRechazoDeCuenta(lastErrMeta?.status)) {
+    // Con la cuenta rechazada, el segundo pedido recibe el mismo rechazo.
+    logger.error({
+        provider: "gemini",
+        case_id: logCaseId,
+        tenant_id: logTenantId,
+        status: lastErrMeta?.status,
+      }, "ai.email_extraction.cuenta_rechazada_sin_reintento");
   } else if (!result) {
     // Un 400 con archivos es casi siempre uno que Vertex no abre (un PDF con
     // contraseña, un JPEG cortado). Reenviarlo da el mismo 400 en cada corrida:

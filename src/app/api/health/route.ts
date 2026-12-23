@@ -383,8 +383,9 @@ async function checkStorage(deep: boolean): Promise<Check> {
  * the account (free `countTokens`). Deep: does it answer.
  *
  * Sin la sonda, con la facturación apagada esto decía «configurado» mientras el
- * agente no contestaba en ningún ambiente. Sólo un 401 o un 403 es `down`: una
- * sonda sin respuesta puede ser la red.
+ * agente no contestaba en ningún ambiente. El rechazo sale `degraded` y no `down`:
+ * con el 503 el smoke cortaba el deploy y se salteaban migraciones, timbre, alta
+ * y carga, que no usan el modelo.
  */
 async function checkModel(deep: boolean): Promise<Check> {
   const vertex = process.env.GEMINI_TRANSPORT === "vertex";
@@ -406,7 +407,7 @@ async function checkModel(deep: boolean): Promise<Check> {
     const { esRechazoDeCuenta, sondearModelo } = await import("@/server/ai/gemini-extractor");
     const status = await sondearModelo(PLAZO_DE_SONDA_MS);
     if (esRechazoDeCuenta(status)) {
-      return down("modelo", `Google rechaza la cuenta (${status}): revisá la facturación y los permisos${credenciales}`);
+      return degraded("modelo", `Google rechaza la cuenta (${status}): revisá la facturación y los permisos${credenciales}`);
     }
     return status === 200
       ? ok("modelo", `vertex acepta la cuenta (sin generar)${credenciales}`)

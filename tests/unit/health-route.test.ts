@@ -11,10 +11,16 @@
  * anonymous callers. This verifies it before it ships.
  */
 
-const { mockExecute, mockSelect, mockGetWatchExpiration } = vi.hoisted(() => ({
+const { mockExecute, mockSelect, mockGetWatchExpiration, mockTokenDeGcp } = vi.hoisted(() => ({
+  mockTokenDeGcp: vi.fn(),
   mockExecute: vi.fn(),
   mockSelect: vi.fn(),
   mockGetWatchExpiration: vi.fn(),
+}));
+
+vi.mock("@/server/gcp/credenciales", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/gcp/credenciales")>()),
+  tokenDeGcp: mockTokenDeGcp,
 }));
 
 vi.mock("@/server/email/gmail/poll-state", () => ({
@@ -499,6 +505,52 @@ describe("GET /api/health — what it reports", () => {
     expect(body.deep).toBe(false);
     const storage = body.checks.find((c: { name: string }) => c.name === "almacenamiento");
     expect(storage.detail).toContain("sin probar");
+  });
+});
+
+describe("GET /api/health — la cuenta de Vertex, sin deep", () => {
+  beforeEach(() => {
+    vi.stubEnv("GEMINI_TRANSPORT", "vertex");
+    vi.stubEnv("GOOGLE_CLOUD_PROJECT", "proyecto-de-prueba");
+    mockTokenDeGcp.mockResolvedValue("token");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  async function modelo(responder: () => Promise<Response>) {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: unknown) => {
+      if (!String(url).includes("aiplatform")) throw new TypeError("sin red en el test");
+      urls.push(String(url));
+      return responder();
+    }));
+    const res = await GET(request(`Bearer ${SECRET}`));
+    const body = await res.json();
+    return { res, urls, check: body.checks.find((c: { name: string }) => c.name === "modelo") };
+  }
+
+  it.each([401, 403])("un %i de Google es `down` y la ruta contesta 503", async (status) => {
+    const { res, check } = await modelo(async () => new Response("{}", { status }));
+    expect(check.status).toBe("down");
+    expect(check.detail).toContain(String(status));
+    expect(res.status).toBe(503);
+  });
+
+  it("con la cuenta aceptada es `ok`, y sólo cuenta tokens: no genera", async () => {
+    const { urls, check } = await modelo(async () => new Response('{"totalTokens":1}', { status: 200 }));
+    expect(check.status).toBe("ok");
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toMatch(/:countTokens$/);
+  });
+
+  it.each([
+    ["un 503", async () => new Response("{}", { status: 503 })],
+    ["la red caída", async () => { throw new TypeError("fetch failed"); }],
+  ])("%s no alcanza para decir que la cuenta está caída", async (_caso, responder) => {
+    expect((await modelo(responder)).check.status).toBe("degraded");
   });
 });
 

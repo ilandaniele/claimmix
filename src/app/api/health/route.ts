@@ -52,6 +52,7 @@ import {
 } from "./trabajo";
 const UNA_HORA_MS = 60 * 60 * 1000;
 const DOCE_HORAS_MS = 12 * UNA_HORA_MS;
+const PLAZO_DE_SONDA_MS = 5_000;
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -377,7 +378,14 @@ async function checkStorage(deep: boolean): Promise<Check> {
   }
 }
 
-/** The model. Shallow: are the credentials here. Deep: does it answer. */
+/**
+ * The model. Shallow: are the credentials here and, on Vertex, does Google accept
+ * the account (free `countTokens`). Deep: does it answer.
+ *
+ * Sin la sonda, con la facturación apagada esto decía «configurado» mientras el
+ * agente no contestaba en ningún ambiente. Sólo un 401 o un 403 es `down`: una
+ * sonda sin respuesta puede ser la red.
+ */
 async function checkModel(deep: boolean): Promise<Check> {
   const vertex = process.env.GEMINI_TRANSPORT === "vertex";
   const { modoDeCredenciales, tokenDeGcp } = await import("@/server/gcp/credenciales");
@@ -394,7 +402,15 @@ async function checkModel(deep: boolean): Promise<Check> {
   }
   const credenciales = vertex ? ` · credenciales: ${modo}` : "";
   if (!deep) {
-    return ok("modelo", `${vertex ? "vertex" : "ai studio"} configurado (sin probar)${credenciales}`);
+    if (!vertex) return ok("modelo", "ai studio configurado (sin probar)");
+    const { esRechazoDeCuenta, sondearModelo } = await import("@/server/ai/gemini-extractor");
+    const status = await sondearModelo(PLAZO_DE_SONDA_MS);
+    if (esRechazoDeCuenta(status)) {
+      return down("modelo", `Google rechaza la cuenta (${status}): revisá la facturación y los permisos${credenciales}`);
+    }
+    return status === 200
+      ? ok("modelo", `vertex acepta la cuenta (sin generar)${credenciales}`)
+      : degraded("modelo", `vertex configurado, la sonda no lo confirmó (${status ?? "sin respuesta"})${credenciales}`);
   }
 
   try {

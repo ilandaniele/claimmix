@@ -292,6 +292,56 @@ describe("post-deploy.yml: DEV no repite el ensayo que QA ya pasó", () => {
   });
 });
 
+const hayJq = hayBash && spawnSync("jq", ["-n", "1"], { encoding: "utf8" }).status === 0;
+
+describe("post-deploy.yml: el desfase de prd se mira aunque la salud dé 503", () => {
+  const script = scriptDe(pasoDe(cuerpoDe(leer("post-deploy.yml"), "prd"), "Las bases no están desfasadas"));
+
+  const BASES = { name: "bases por cliente", status: "ok", detail: "2 lista(s)" };
+  const CUENTA = { name: "modelo", status: "down", detail: "Gemini API error 403 PERMISSION_DENIED — billing" };
+  const LENTO = { name: "modelo", status: "down", detail: "The operation was aborted due to timeout" };
+  const GMAIL = { name: "gmail", status: "down", detail: "casilla-privada@example.com" };
+  const alDia = { desfase: false };
+  const atrasada = { desfase: true };
+
+  it.skipIf(!hayJq).each([
+    ["todo bien", "200", { checks: [BASES], bases: alDia }, 0, ""],
+    ["desfase con 200", "200", { checks: [BASES], bases: atrasada }, 1, "bases.desfase"],
+    ["cuenta rechazada, bases al día", "503", { checks: [CUENTA, BASES], bases: alDia }, 0, "::warning::modelo"],
+    ["cuenta rechazada y desfase", "503", { checks: [CUENTA, BASES], bases: atrasada }, 1, "bases.desfase"],
+    ["modelo caído por otra cosa", "503", { checks: [LENTO, BASES], bases: alDia }, 1, "modelo no anda"],
+    ["otro chequeo caído", "503", { checks: [CUENTA, GMAIL, BASES], bases: alDia }, 1, "gmail no anda"],
+    ["bases sin medir", "200", { checks: [{ ...BASES, status: "degraded" }] }, 1, "No se pudo medir"],
+    ["sin BASE_POR_CLIENTE", "200", { checks: [] }, 0, ""],
+    ["llave vencida", "401", { error: "x" }, 1, "contestó 401"],
+    ["503 sin cuerpo de salud", "503", { error: "x" }, 1, "no contestó lo esperado"],
+  ])("%s", (_caso, codigo, cuerpo, status, dice) => {
+    const dir = mkdtempSync(join(tmpdir(), "curl-falso-"));
+    const curl = join(dir, "curl");
+    writeFileSync(
+      curl,
+      '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && printf %s "$FALSO_CUERPO" > "$2"; shift; done\nprintf %s "$FALSO_CODIGO"\n',
+    );
+    chmodSync(curl, 0o755);
+    // `-e`, como lo corre Actions.
+    const r = spawnSync("bash", ["-e", "-c", script], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${dir}${delimiter}${process.env.PATH}`,
+        FALSO_CUERPO: JSON.stringify(cuerpo),
+        FALSO_CODIGO: codigo,
+        CRON_SECRET: "fake",
+        PRD_URL: "https://prd.example.com/",
+      },
+    });
+    rmSync(dir, { recursive: true, force: true });
+    expect(r.stdout).toContain(dice);
+    expect(r.stdout).not.toContain("casilla-privada");
+    expect(r.status).toBe(status);
+  });
+});
+
 describe("las URLs por defecto de los workflows ya no son producción", () => {
   it.each(["post-deploy.yml", "deploy-checks.yml", "barrer-trabados.yml", "load-tests.yml"])(
     "%s no nombra https://claimmix.vercel.app",

@@ -25,7 +25,7 @@ import { esResumenSeguro } from "@/core/ai/resumen-seguro";
 import { sinCentinelas } from "@/core/ai/sin-centinelas";
 import { claimAttachments, claimMessages } from "@/lib/db/schema";
 import { registrarConsumoDelModelo } from "@/server/ai/budget";
-import { callGemini, errMeta, esPasajero } from "@/server/ai/gemini-extractor";
+import { callGemini, errMeta, esDeCuenta, esPasajero } from "@/server/ai/gemini-extractor";
 import { readAttachment } from "@/server/storage/claim-attachments-bucket";
 import { logger } from "@/lib/observability/logger";
 
@@ -129,8 +129,8 @@ function leer(texto: string | null, segundos: number | undefined): { transcripci
  *
  * Nada de acá frena la extracción: un audio que no se pudo leer no tapa lo que
  * sí se escribió. Un TIMEOUT le suma un plazo agotado a la nota, como a una
- * foto; un 429 o la red la dejan para la próxima corrida. Cualquier otro error,
- * o una respuesta que no se deja leer, la da por leída sin texto: ya se pagó y
+ * foto; un 429, la red o un 401/403 de la cuenta la dejan para la próxima
+ * corrida. Cualquier otro error, o una respuesta que no se deja leer, la da por leída sin texto: ya se pagó y
  * volver a pedirla daría lo mismo.
  */
 export async function transcribirNotasDeVoz(args: {
@@ -173,8 +173,8 @@ export async function transcribirNotasDeVoz(args: {
       const meta = errMeta(err);
       logger.warn({ case_id: caseId, ...meta }, "email_worker.transcripcion_fallo");
       if (meta.code === "TIMEOUT") agotadas.push(nota.content_hash!);
-      // Tras un error pasajero, la nota siguiente correría la misma suerte.
-      if (esPasajero(err)) break;
+      // Tras un error pasajero o de la cuenta, la nota siguiente correría la misma suerte.
+      if (esPasajero(err) || esDeCuenta(err)) break;
       hechas.push({ nota, ...SIN_TEXTO });
     }
   }

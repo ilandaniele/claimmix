@@ -679,11 +679,30 @@ jobs:
           CRON_SECRET: ${{ secrets.PRD_CRON_SECRET }}
           PRD_URL: ${{ vars.PRD_URL }}
         run: |
-          salud="$(curl -fsS --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "${PRD_URL%/}/api/health?deep=1")"
-          if [ "$(echo "$salud" | jq -r '.bases.desfase')" = "true" ]; then
-            echo "::error::Las bases de prd no tienen las mismas migraciones (bases.desfase)."
-            exit 1
-          fi
+          # Sin `-f`: un chequeo caído da 503 con el cuerpo entero, y cortar ahí
+          # dejaba el desfase sin mirar. Los logs son públicos: sólo nombres.
+          salud="$(mktemp)"
+          codigo="$(curl -sS --max-time 120 -o "$salud" -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" "${PRD_URL%/}/api/health?deep=1")"
+          case "$codigo" in
+            200 | 503) ;;
+            *) echo "::error::La salud de prd contestó $codigo: las bases quedaron sin comprobar."; exit 1 ;;
+          esac
+          # Que Google rechace la cuenta (401/403) es aviso, igual que en la salud
+          # sin `deep`; cualquier otra caída sigue siendo error.
+          lineas="$(jq -r '
+            def cuenta: .name == "modelo" and (.detail | test("error 40[13][^0-9]"));
+            (.checks | map(select(.status == "down"))) as $caidos
+            | (if .bases.desfase == true then
+                "::error::Las bases de prd no tienen las mismas migraciones (bases.desfase)."
+              elif .bases == null and any(.checks[]; .name == "bases por cliente") then
+                "::error::No se pudo medir el desfase de las bases de prd."
+              else empty end),
+              ($caidos[] | if cuenta then
+                "::warning::modelo: Google rechaza la cuenta (facturación o permisos)."
+              else "::error::Salud de prd: \(.name) no anda." end)
+          ' "$salud")" || { echo "::error::La salud de prd no contestó lo esperado: las bases quedaron sin comprobar."; exit 1; }
+          printf '%s\n' "$lineas"
+          if printf '%s\n' "$lineas" | grep -q '^::error::'; then exit 1; fi
 
   # ── Paridad de banderas: sólo avisa, nunca pone rojo ────────────────────────
   #

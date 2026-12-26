@@ -1290,7 +1290,9 @@ corre los scripts reales de los tres workflows con un `gh` falso.
 con los clientes de verdad, y el job `PRD · Smoke y salud de las bases` de `post-deploy.yml` (se dispara con el
 entorno `Production` de ese proyecto, igual que el de QA) no escribe nada: corre
 `pnpm smoke` sin `--deep` contra `vars.PRD_URL`, esperando el commit del deploy, y después
-pide `/api/health?deep=1` y falla si `bases.desfase` es verdadero. Con
+pide `/api/health?deep=1` y falla si `bases.desfase` es verdadero, si no se pudo medir o si
+algún chequeo está caído. Que Google rechace la cuenta del modelo (401 o 403) sale como
+aviso: la salud da 503 y las bases se comparan igual. Con
 `BASE_POR_CLIENTE=0` (la fase 1) `bases` no aparece en la respuesta y esa segunda
 comprobación no tiene qué mirar. Usa el secreto `PRD_CRON_SECRET`, nunca `CRON_SECRET`, y sin
 `vars.PRD_URL` o con una URL que no sea de ClaimMix corta en voz alta: un deploy de prd que
